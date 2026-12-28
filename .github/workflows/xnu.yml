@@ -72,7 +72,7 @@ jobs:
           HOMEBREW_NO_INSTALL_UPGRADE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          for pkg in jq gum bash cmake ninja ccache; do
+          for pkg in jq gum bash cmake ninja; do
             if ! command -v "$pkg" >/dev/null 2>&1; then
               brew install "$pkg"
             fi
@@ -88,10 +88,18 @@ jobs:
           xcodebuild -version
           xcrun --find iig
           mkdir -p "$CCACHE_WRAP"
-          for t in clang clang++; do
-            printf '#!/bin/sh\nexec ccache %s "$@"\n' "$(xcrun -find $t)" > "$CCACHE_WRAP/$t"
-            chmod +x "$CCACHE_WRAP/$t"
-          done
+          if command -v ccache >/dev/null 2>&1; then
+            for t in clang clang++; do
+              printf '#!/bin/sh\nexec ccache %s "$@"\n' "$(xcrun -find $t)" > "$CCACHE_WRAP/$t"
+              chmod +x "$CCACHE_WRAP/$t"
+            done
+          else
+            echo "ccache not installed; wrapping clang directly"
+            for t in clang clang++; do
+              printf '#!/bin/sh\nexec %s "$@"\n' "$(xcrun -find $t)" > "$CCACHE_WRAP/$t"
+              chmod +x "$CCACHE_WRAP/$t"
+            done
+          fi
           cat "$CCACHE_WRAP/clang"
 
       - name: Restore ccache
@@ -108,9 +116,9 @@ jobs:
           # keep going after errors so one run reports every compile failure
           MAKEFLAGS: ${{ inputs.keep_going == 'false' && '' || '-k' }}
         run: |
-          ccache -z
+          if command -v ccache >/dev/null 2>&1; then ccache -z; fi
           bash build.sh
-          ccache -s
+          if command -v ccache >/dev/null 2>&1; then ccache -s; fi
 
       - name: Package build tree for local compiles
         if: always()
