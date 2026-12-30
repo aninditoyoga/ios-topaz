@@ -1,0 +1,21 @@
+--- a/osfmk/kern/exception.c
++++ b/osfmk/kern/exception.c
+@@ -872,6 +872,18 @@
+ 		fp = frame[0];
+ 	}
+ 	printf("%s\n", line);
++
++	if (slide != 0 && strcmp(name, "seputil") == 0) {
++		uint8_t preopt = 0xff;
++		uint64_t opt = 0;
++		uint32_t dis = 0xffffffff;
++		int e1 = copyin((user_addr_t)(slide + 0x1e1d34361ULL), &preopt, sizeof(preopt));
++		int e2 = copyin((user_addr_t)(slide + 0x1e1d32938ULL), &opt, sizeof(opt));
++		int e3 = copyin((user_addr_t)(slide + 0x1dcd15624ULL), &dis, sizeof(dis));
++		printf("CRASH %s objc preopt=%u(e%d) opt=0x%llx(e%d) dis=%u(e%d) x0=0x%llx x28=0x%llx\n",
++		    name, preopt, e1, opt, e2, dis, e3,
++		    (uint64_t)saved_state64(ss)->x[0], (uint64_t)saved_state64(ss)->x[28]);
++	}
+ 
+ 	if (sig == 11 || sig == 10) {
+ 		/* Which mapping the faulting address is in, or which two it falls between. */
