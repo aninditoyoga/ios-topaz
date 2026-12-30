@@ -14,7 +14,13 @@
 - **Payload & ADT:** `shim/out/topaz.adt` (`9,688` bytes), `shim/out/payload.bin` (`17,422,960` bytes).
 - **Boot image:** `shim/out/shim-boot.img` (`17,616,896` bytes, built in WSL2 via `shim/build.sh` + `~/mkbootimg_src/mkbootimg.py`).
 - **Root image:** `/mnt/j/ios-topaz-work/ios16-root.img` (`16G`, tweaked with `tools/sweet-root-tweaks.py`). Note: `fsck.hfsplus` at end of `mkiosroot.sh` reported Linux `hfsplus` catalog/key messages, but volume mounted and tweaked cleanly.
-- **Unfinished:** `img2simg /mnt/j/ios-topaz-work/ios16-root.img ~/ios-topaz-work/ios16-root.simg` still running in WSL2.
+- **Boot test (2026-12-30, `shim-boot-0951.img`, CI run `52664721093`):**
+  - Kernel boots on Gold, UFS 3.0 works, HFS+ `ufsroot0` mounts, `launchd` starts and loads `dyld_shared_cache_arm64`.
+  - **Blocker:** `seputil[4]` crashes with `SIGBUS` (`namespace 2 subcode 0xa`, `code 0x100000002` `KERN_PROTECTION_FAILURE`) before `main()`.
+  - Exact crash (`0951` log): `pc 0x1b5dd81a4` (unslid **`0x1800c41a4`**, `libobjc.A.dylib` `_map_images_nolock + 1068`), `far 0x1b7acaad8` (unslid **`0x181db6ad8`**, `__OBJC_RO`, `prot 5/5` `r-x`).
+  - Disassembly of `_map_images_nolock + 1068`: `bl header_info::getHeaderInfoRW()` → `ldr x8, [x0]` (succeeds) → `orr x8, x8, #0x1` → **`str x8, [x0]` (SIGBUS writing to `r-x` `__OBJC_RO`)**.
+  - All 42 `dyld_shared_cache_arm64` sub-caches are intact (3.2G); `seputil` is intact (SHA-256 `16fbcd9d...`).
+  - Commit `6f8e579` ported `shim/loader.c`, `shim/shim.c`, and `0949` lock fix from `KostyagithuJssjsj/ios-topaz`; commit `05c1f4a` added `0951-topaz-seputil-crash-log.patch` (prints `CRASH` before `proc_handle_critical_exit` panic). Note `launchd` itself triggers `userspace panic: boot task failure: data-protection - exited due to SIGBUS` because `seputil` still exits with `SIGBUS`.
 - **Local WSL2 note:** Custom kernel `6.18.58.1-microsoft-standard-WSL2+` with `CONFIG_HFSPLUS_FS=y` at `C:\Users\USER\wsl2-bzImage-hfsplus` (configured in `C:\Users\USER\.wslconfig`). `tools/mkiosroot.sh` and `shim/build.sh` converted from CRLF to LF.
 
 ### Current status
