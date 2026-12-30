@@ -61,8 +61,19 @@ static void copy64(uintptr_t dst, uintptr_t src, uint64_t n)
 static void zero64(uintptr_t dst, uint64_t n)
 {
 	volatile uint64_t *d = (volatile uint64_t *)dst;
-	for (uint64_t i = 0; i < n / 8; i++)
+	uint64_t words = n / 8;
+	for (uint64_t i = 0; i < words; i++)
 		d[i] = 0;
+	volatile uint8_t *b = (volatile uint8_t *)(dst + words * 8);
+	for (uint64_t i = 0; i < (n & 7UL); i++)
+		b[i] = 0;
+}
+
+static void zero_bytes(uintptr_t dst, uint64_t n)
+{
+	volatile uint8_t *b = (volatile uint8_t *)dst;
+	for (uint64_t i = 0; i < n; i++)
+		b[i] = 0;
 }
 
 static int magic_ok(const char *m)
@@ -127,8 +138,21 @@ const char *loader_boot(uintptr_t dtb)
 		rd_start = dst;
 	}
 	const struct payload *p = (const struct payload *)rd_start;
-	if (p->version != 1 || (p->adt_off & 7) || (rd_start & 7))
+	uint64_t max_len = rd_end - rd_start;
+	if (max_len < sizeof(struct payload) || p->version != 1 || p->nsegs == 0 ||
+	    p->nsegs > 64 || (p->adt_off & 7) || (rd_start & 7))
 		return "bad payload header";
+	uint64_t hdr_end = sizeof(struct payload) + (uint64_t)p->nsegs * sizeof(struct payload_seg);
+	if (hdr_end > max_len || p->adt_off < hdr_end || p->adt_off > max_len ||
+	    p->adt_size > max_len - p->adt_off)
+		return "bad payload bounds";
+	for (uint32_t i = 0; i < p->nsegs; i++) {
+		const struct payload_seg *s = &p->segs[i];
+		if (s->file_off < hdr_end || s->file_off > max_len ||
+		    s->file_size > max_len - s->file_off || s->vmsize < s->file_size ||
+		    s->vmaddr < p->virt_base)
+			return "bad segment bounds";
+	}
 
 	uint64_t pa_of_va_base = p->phys_base - p->virt_base;	/* pa = va + this */
 	con_hex2("PHYS", "base=", p->phys_base, "size=", p->mem_size);
@@ -143,8 +167,15 @@ const char *loader_boot(uintptr_t dtb)
 		const struct payload_seg *s = &p->segs[i];
 		uintptr_t dst = s->vmaddr + pa_of_va_base;
 		copy64(dst, rd_start + s->file_off, s->file_size);
-		if (s->vmsize > s->file_size)
-			zero64(dst + ((s->file_size + 7) & ~7UL), s->vmsize - ((s->file_size + 7) & ~7UL));
+		if (s->vmsize > s->file_size) {
+			uint64_t zoff = (s->file_size + 7) & ~7UL;
+			if (s->file_size & 7UL) {
+				uint64_t tail_end = s->vmsize < zoff ? s->vmsize : zoff;
+				zero_bytes(dst + s->file_size, tail_end - s->file_size);
+			}
+			if (s->vmsize > zoff)
+				zero64(dst + zoff, s->vmsize - zoff);
+		}
 	}
 	con_hex2("SEGS", "n=", p->nsegs, "end=", p->kernel_end + pa_of_va_base);
 

@@ -259,6 +259,10 @@ static void gold_cpufreq_max(void)
 			best = i;
 		}
 	}
+	if (best_khz == 0) {
+		con_str("CPUFREQ", "no valid OPP, skipping");
+		return;
+	}
 	uint32_t old = rd32(b + 0x920);
 	wr32(b + 0x920, best);
 	__asm__ volatile("dsb sy" ::: "memory");
@@ -518,7 +522,8 @@ void shim_main(uint64_t dtb)
 		con_skip();
 		silver_ticks = speed_ticks();
 		gold_dtb = dtb;
-		__asm__ volatile("dsb sy" ::: "memory");
+		__asm__ volatile("dc cvac, %0; dc cvac, %1; dsb sy"
+				 : : "r"(&silver_ticks), "r"(&gold_dtb) : "memory");
 		int64_t r = smc(PSCI_CPU_ON, 0x100, (uintptr_t)secondary_entry, 4);
 		if (r == 0) {
 			for (;;)	/* parked with DAIF masked (start.S) */

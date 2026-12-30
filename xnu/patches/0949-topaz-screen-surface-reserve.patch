@@ -9,7 +9,7 @@ mapping or the GPU still holds it waits until they let go.
 ---
 --- a/iokit/Kernel/arm/SweetSurface.cpp	2026-10-22 14:37:56
 +++ b/iokit/Kernel/arm/SweetSurface.cpp	2026-10-22 15:20:23
-@@ -159,6 +159,100 @@
+@@ -159,6 +159,103 @@
  	return false;
  }
  
@@ -30,14 +30,17 @@ mapping or the GPU still holds it waits until they let go.
 +static void
 +sweet_res_fill(void)
 +{
-+	static bool filled;
++	static bool filled;  /* sweet_surface_lock */
 +	IOBufferMemoryDescriptor *mem[SWEET_RES_COUNT];
 +	unsigned n = 0;
 +
++	IOLockLock(sweet_surface_lock);
 +	if (filled) {
++		IOLockUnlock(sweet_surface_lock);
 +		return;
 +	}
 +	filled = true;
++	IOLockUnlock(sweet_surface_lock);
 +	for (; n < SWEET_RES_COUNT; n++) {
 +		mem[n] = IOBufferMemoryDescriptor::inTaskWithPhysicalMask(kernel_task,
 +		    kIODirectionInOut | kIOMemoryKernelUserShared | kIOMemoryPhysicallyContiguous, SWEET_RES_SIZE,
@@ -110,7 +113,7 @@ mapping or the GPU still holds it waits until they let go.
  static int
  sweet_scanout_alloc_slot(void)
  {
-@@ -202,6 +296,9 @@
+@@ -202,6 +299,9 @@
  	}
  	if (wrapped && memory != NULL) {
  		memory->complete();
@@ -120,7 +123,7 @@ mapping or the GPU still holds it waits until they let go.
  	}
  	OSSafeReleaseNULL(memory);
  	OSSafeReleaseNULL(state);
-@@ -989,7 +1086,13 @@
+@@ -989,7 +1089,13 @@
  			 * pages came next. (The descriptor keeps them: RedwoodGPU gives them to the GPU.)
  			 */
  			uint64_t take = gpu_low ? sweet_round_upage(s->allocSize + 64ull * s->bytesPerRow) : s->allocSize;
