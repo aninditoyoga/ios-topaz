@@ -4,13 +4,17 @@
 
 **Target:** Xiaomi Redmi Note 12 4G (`topaz` / `tapas`, Qualcomm **SM6225 "khaje"** / Snapdragon 685).  
 **Origin:** Port of [dipa-studio/ios-sweet](https://github.com/dipa-studio/ios-sweet) (xnu-8796). Historical SM7150 logs removed; see `git log` if needed.  
-**Head commit:** `3d27c42` (`ci: skip brew install ccache to avoid building cmake from source`, on top of `e477291`).
+**Head commit:** `3de4120` (`ci: switch runner back to macos-15-intel`, after `0953`, `0954`, and `docs/`).
 
-### Latest build (2026-12-30) — MILESTONE: iOS 16.7.16 BOOTED
+### Latest build (2026-12-30) — MILESTONE: iOS 16.7.16 BOOTED + Wi-Fi FAT Reader Built
 
 - **🎉 Booted to `Settings → General → About` on Redmi Note 12 4G (`topaz`)** using `shim/out/shim-boot-0952b.img` (non-console, `sweetfb_noconsole=1`) + `~/ios-topaz-work/ios16-root-clean.simg`.
   - Name: `iPhone`, iOS Version: `16.7.16` (`20H392`), Model Name: `iPhone X`, Capacity: `17 GB`, Available: `4 GB`.
-- **CI run:** `52699684053` (`success`, runner `macos-15-intel`, commit `7520859`). Previous base run: `52238040522` (`3d27c42`).
+- **CI runs:**
+  - `52744167531` (`success`, `24m20s`, runner `macos-15-intel`, commit `3de4120` — includes `0953` dynamic FAT16/FAT32 firmware reader for `TopazModem` and `0954` Xcode 16 `iig` compat).
+  - `52699684053` (`success`, runner `macos-15-intel`, commit `7520859` — `0952b` diag). Previous base run: `52238040522` (`3d27c42`).
+- **Wi-Fi bring-up findings:** `TopazModem` and Wi-Fi are opt-in via `modem=1 wifi=1`. On our device (`OS2.0.206.0.VMGIDXM`), static offsets/CRCs failed (`modem_a`: `crc32 7511eaf4` / `bad ELF header`; `modem_b`: loaded `modem.mdt`–`modem.b18` with mismatched CRCs, `b18` 96 bytes short). Added **`0953-topaz-modem-fat-reader.patch`** (`8db647f`, from `LatamandoEX/ios-topaz` `0963`) to read firmware dynamically from FAT16/FAT32.
+- **Docs added:** `docs/` (`1585e25` — `README.md`, `WSL2_BUILD.md`, `BOOT_AND_DEBUG.md`, `CI_AND_PATCHES.md`).
 - **Root cause of earlier `seputil[4]` `SIGBUS`:** `dyld_shared_cache_arm64` inside the first `ios16-root.img` (built on NTFS `/mnt/j/` via WSL DrvFs) was corrupted. SHA-256 of extracted `libswiftCoreFoundation.dylib` did not match original `SystemOS.dmg` (`29712b27...` vs `cdf8dec7...`), leaving `__objc_imageinfo` at `0x1d8ed43a0` all zeros (`bit3 = 0`) so `header_info::getHeaderInfoRW()` fell back to `x28 + 0x50` (`__OBJC_RO`, `prot 5/5`) and `str x8, [x0]` faulted. Rebuilding `ios16-root-clean.img` directly on **WSL ext4** fixed it cleanly.
 - **Boot test (2026-12-30, `shim-boot-0951.img`, CI run `52664721093`):**
   - Kernel boots on Gold, UFS 3.0 works, HFS+ `ufsroot0` mounts, `launchd` starts and loads `dyld_shared_cache_arm64`.
