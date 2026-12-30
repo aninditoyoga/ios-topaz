@@ -13,7 +13,9 @@
 - **CI runs:**
   - `52744167531` (`success`, `24m20s`, runner `macos-15-intel`, commit `3de4120` — includes `0953` dynamic FAT16/FAT32 firmware reader for `TopazModem` and `0954` Xcode 16 `iig` compat).
   - `52699684053` (`success`, runner `macos-15-intel`, commit `7520859` — `0952b` diag). Previous base run: `52238040522` (`3d27c42`).
-- **Wi-Fi bring-up findings:** `TopazModem` and Wi-Fi are opt-in via `modem=1 wifi=1`. On our device (`OS2.0.206.0.VMGIDXM`), static offsets/CRCs failed (`modem_a`: `crc32 7511eaf4` / `bad ELF header`; `modem_b`: loaded `modem.mdt`–`modem.b18` with mismatched CRCs, `b18` 96 bytes short). Added **`0953-topaz-modem-fat-reader.patch`** (`8db647f`, from `LatamandoEX/ios-topaz` `0963`) to read firmware dynamically from FAT16/FAT32.
+- **🎉 Wi-Fi LIVE (2026-12-30):** Connected to Android Hotspot (WPA2-Personal, 2.4 GHz) using `shim/out/shim-boot-0953-modemb-wifi.img` (`modem=1 wifi=1 modem_part=modem_b`).
+  - `spes-fat: FAT16 mounted on modem_b (290 files, cluster 16384 B)`, `MODEM READY`, `wlfw` `cap`/`board data`/`cal_report` all `ok`, `wifid` `HW_SUPPORTED_CHANNELS` answered.
+  - Note: `modem_a` had `no valid FAT boot sector` on this device; `modem_b` works cleanly with `0953-topaz-modem-fat-reader.patch`.
 - **Docs added:** `docs/` (`1585e25` — `README.md`, `WSL2_BUILD.md`, `BOOT_AND_DEBUG.md`, `CI_AND_PATCHES.md`).
 - **Root cause of earlier `seputil[4]` `SIGBUS`:** `dyld_shared_cache_arm64` inside the first `ios16-root.img` (built on NTFS `/mnt/j/` via WSL DrvFs) was corrupted. SHA-256 of extracted `libswiftCoreFoundation.dylib` did not match original `SystemOS.dmg` (`29712b27...` vs `cdf8dec7...`), leaving `__objc_imageinfo` at `0x1d8ed43a0` all zeros (`bit3 = 0`) so `header_info::getHeaderInfoRW()` fell back to `x28 + 0x50` (`__OBJC_RO`, `prot 5/5`) and `str x8, [x0]` faulted. Rebuilding `ios16-root-clean.img` directly on **WSL ext4** fixed it cleanly.
 - **Boot test (2026-12-30, `shim-boot-0951.img`, CI run `52664721093`):**
