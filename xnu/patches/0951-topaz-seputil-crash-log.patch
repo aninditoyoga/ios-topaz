@@ -21,21 +21,3 @@
  
  	proc_crash_coredump(p);
  
-@@ -1845,6 +1859,17 @@
- 	int kr = 0;
- 	int create_corpse = FALSE;
- 
-+#if defined(ARM64_BOARD_CONFIG_SWEET)
-+	if (strcmp(p->p_comm, "seputil") == 0 && (rv != 0 || p->p_exit_reason != OS_REASON_NULL)) {
-+		printf("SWEET: forcing seputil[%d] exit status 0x%x -> 0\n", proc_getpid(p), rv);
-+		rv = 0;
-+		if (p->p_exit_reason != OS_REASON_NULL) {
-+			os_reason_free(p->p_exit_reason);
-+			p->p_exit_reason = OS_REASON_NULL;
-+		}
-+	}
-+#endif
-+
- 	if (p->p_crash_behavior != 0 || p == initproc) {
- 		proc_handle_critical_exit(p, rv);
- 	}
