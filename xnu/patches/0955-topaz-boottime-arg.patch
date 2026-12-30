@@ -1,0 +1,15 @@
+--- a/iokit/Kernel/arm/SweetPlatformExpert.cpp
++++ b/iokit/Kernel/arm/SweetPlatformExpert.cpp
+@@ -22,6 +22,12 @@
+ 	if (!IODTPlatformExpert::start(provider)) {
+ 		return false;
+ 	}
++	uint64_t boottime = 0;
++	if (PE_parse_boot_argn("sweet_boottime", &boottime, sizeof(boottime)) && boottime > 1700000000ULL) {
++		extern void clock_set_calendar_microtime(clock_sec_t secs, clock_usec_t microsecs);
++		clock_set_calendar_microtime((clock_sec_t)boottime, 0);
++		IOLog("SWEET: set calendar boottime to %llu\n", (unsigned long long)boottime);
++	}
+ 	registerService();
+ 	IOLog("SWEET: platform expert registered\n");
+ 	return true;
