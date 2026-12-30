@@ -42,8 +42,8 @@ env:
 
 jobs:
   build:
-    # macos-15-intel: pick the oldest installed Xcode (ideally 15.x) so iig matches xnu-8796 IORPC ABI
-    runs-on: macos-15-intel
+    # macos-15 (arm64): faster & better availability; 0954 handles Xcode 16 iig compat
+    runs-on: macos-15
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
