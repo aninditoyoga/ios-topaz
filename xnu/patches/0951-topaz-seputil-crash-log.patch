@@ -1,0 +1,23 @@
+--- a/bsd/kern/kern_exit.c
++++ b/bsd/kern/kern_exit.c
+@@ -1816,6 +1816,20 @@
+ 		snprintf(prefix_str_buf, sizeof(prefix_str_buf), "%s[%d] exited", p->p_name, proc_getpid(p));
+ 		prefix_str = prefix_str_buf;
+ 	}
++
++#if defined(ARM64_BOARD_CONFIG_SWEET)
++	if (p == current_proc()) {
++		extern void sweet_crash_log(const char *, int, int, uint64_t, uint64_t);
++		struct uthread *sw_ut = current_uthread();
++		sweet_crash_log(p->p_comm, proc_getpid(p), WTERMSIG(rv),
++		    ((uint64_t)sw_ut->uu_exception << 32) | (uint32_t)sw_ut->uu_code,
++		    sw_ut->uu_subcode);
++	}
++	if (strcmp(p->p_comm, "seputil") == 0) {
++		printf("SWEET: ignoring critical exit panic for seputil[%d]\n", proc_getpid(p));
++		return;
++	}
++#endif
+ 
+ 	proc_crash_coredump(p);
+ 
