@@ -6,14 +6,12 @@
 **Origin:** Port of [dipa-studio/ios-sweet](https://github.com/dipa-studio/ios-sweet) (xnu-8796). Historical SM7150 logs removed; see `git log` if needed.  
 **Head commit:** `3d27c42` (`ci: skip brew install ccache to avoid building cmake from source`, on top of `e477291`).
 
-### Latest build (2026-12-28)
+### Latest build (2026-12-30) — MILESTONE: iOS 16.7.16 BOOTED
 
-- **CI run:** `52238040522` (`success`, runner `macos-15-intel`, workflow `.github/workflows/xnu.yml`, skipped `brew install ccache` to avoid compiling `cmake 4.5.1` from source).
-- **Kernel:** `xnu/out/kernel.development.sweet` (`18,018,464` bytes).
-- **DeviceTree:** `research/ipsw-x/d22ap.adt` (`186,084` bytes, extracted from `J:\iso\iPhone10,3,iPhone10,6_16.7.16_20H392_Restore.ipsw`).
-- **Payload & ADT:** `shim/out/topaz.adt` (`9,688` bytes), `shim/out/payload.bin` (`17,422,960` bytes).
-- **Boot image:** `shim/out/shim-boot.img` (`17,616,896` bytes, built in WSL2 via `shim/build.sh` + `~/mkbootimg_src/mkbootimg.py`).
-- **Root image:** `/mnt/j/ios-topaz-work/ios16-root.img` (`16G`, tweaked with `tools/sweet-root-tweaks.py`). Note: `fsck.hfsplus` at end of `mkiosroot.sh` reported Linux `hfsplus` catalog/key messages, but volume mounted and tweaked cleanly.
+- **🎉 Booted to `Settings → General → About` on Redmi Note 12 4G (`topaz`)** using `shim/out/shim-boot-0952b.img` (non-console, `sweetfb_noconsole=1`) + `~/ios-topaz-work/ios16-root-clean.simg`.
+  - Name: `iPhone`, iOS Version: `16.7.16` (`20H392`), Model Name: `iPhone X`, Capacity: `17 GB`, Available: `4 GB`.
+- **CI run:** `52699684053` (`success`, runner `macos-15-intel`, commit `7520859`). Previous base run: `52238040522` (`3d27c42`).
+- **Root cause of earlier `seputil[4]` `SIGBUS`:** `dyld_shared_cache_arm64` inside the first `ios16-root.img` (built on NTFS `/mnt/j/` via WSL DrvFs) was corrupted. SHA-256 of extracted `libswiftCoreFoundation.dylib` did not match original `SystemOS.dmg` (`29712b27...` vs `cdf8dec7...`), leaving `__objc_imageinfo` at `0x1d8ed43a0` all zeros (`bit3 = 0`) so `header_info::getHeaderInfoRW()` fell back to `x28 + 0x50` (`__OBJC_RO`, `prot 5/5`) and `str x8, [x0]` faulted. Rebuilding `ios16-root-clean.img` directly on **WSL ext4** fixed it cleanly.
 - **Boot test (2026-12-30, `shim-boot-0951.img`, CI run `52664721093`):**
   - Kernel boots on Gold, UFS 3.0 works, HFS+ `ufsroot0` mounts, `launchd` starts and loads `dyld_shared_cache_arm64`.
   - **Blocker:** `seputil[4]` crashes with `SIGBUS` (`namespace 2 subcode 0xa`, `code 0x100000002` `KERN_PROTECTION_FAILURE`) before `main()`.
@@ -23,6 +21,8 @@
   - **Runtime diagnostic (`shim-boot-0952b.img`, CI run `52699684053`, commit `7520859`):**
     - `CRASH seputil objc preopt=1(e0) opt=0x19969ca18(e0) dis=0(e0) x0=0x19b36aad8 x28=0x19b36aa88`
     - Proves `preopt == 1`, `opt != NULL`, `dis == 0`, and `x0 == x28 + 0x50` → the only failing check is `0x1800c7184: tbnz w8, #0x3` (flag bit `0x3` is `0` on that `header_info` in `__OBJC_RO`).
+    - Unslid `x28 = 0x181db6a88` (`__OBJC_RO`, `mhdr_off = 0x5711d910`) points to `0x1d8ed43a0` (`/usr/lib/swift/libswiftCoreFoundation.dylib`, `__DATA_CONST.__objc_imageinfo`).
+    - Reading `0x1d8ed43a0` in extracted `libswiftCoreFoundation.dylib` gives `ver=0 flags=0x0 bit3=0` (all 8 bytes zero).
   - Unsigned `seputil` exit(0) stub was rejected by `launchd` (`userspace panic: boot task is not a platform binary (data-protection, /usr/libexec/init_data_protection)`). Original `/usr/libexec/seputil` restored in `~/ios-topaz-work/ios16-root.img`.
   - All 42 `dyld_shared_cache_arm64` sub-caches are intact (3.2G); `seputil` is intact (SHA-256 `16fbcd9d...`). `libobjc.A.dylib` kept in WSL at `~/ios-topaz-work/libobjc_out/libobjc.A.dylib`.
   - Commit `6f8e579` ported `shim/loader.c`, `shim/shim.c`, and `0949` lock fix from `KostyagithuJssjsj/ios-topaz`; commit `05c1f4a` added `0951-topaz-seputil-crash-log.patch` (prints `CRASH` before `proc_handle_critical_exit` panic). Note `launchd` itself triggers `userspace panic: boot task failure: data-protection - exited due to SIGBUS` because `seputil` still exits with `SIGBUS`.
