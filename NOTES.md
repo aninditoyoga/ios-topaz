@@ -11,6 +11,7 @@
 - **🎉 Booted to `Settings → General → About` on Redmi Note 12 4G (`topaz`)** using `shim/out/shim-boot-0952b.img` (non-console, `sweetfb_noconsole=1`) + `~/ios-topaz-work/ios16-root-clean.simg`.
   - Name: `iPhone`, iOS Version: `16.7.16` (`20H392`), Model Name: `iPhone X`, Capacity: `17 GB`, Available: `4 GB`.
 - **CI runs:**
+  - `52752992429` (`success`, `21m59s`, runner `macos-15-intel`, commit `c66407a` — adds `0955-topaz-boottime-arg.patch` `sweet_boottime=<epoch>`). Tested with `shim/out/shim-boot-0955-wifi.img` (`sweet_boottime=1798682107`); clock updated on boot (displayed `06:24` vs `09:24` WIB due to default iOS timezone, UTC epoch accurate).
   - `52744167531` (`success`, `24m20s`, runner `macos-15-intel`, commit `3de4120` — includes `0953` dynamic FAT16/FAT32 firmware reader for `TopazModem` and `0954` Xcode 16 `iig` compat).
   - `52699684053` (`success`, runner `macos-15-intel`, commit `7520859` — `0952b` diag). Previous base run: `52238040522` (`3d27c42`).
 - **🎉 Wi-Fi LIVE (2026-12-30):** Connected to Android Hotspot (WPA2-Personal, 2.4 GHz) using `shim/out/shim-boot-0953-modemb-wifi.img` (`modem=1 wifi=1 modem_part=modem_b`).
