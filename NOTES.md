@@ -4,13 +4,21 @@
 
 **Target:** Xiaomi Redmi Note 12 4G (`topaz` / `tapas`, Qualcomm **SM6225 "khaje"** / Snapdragon 685).  
 **Origin:** Port of [dipa-studio/ios-sweet](https://github.com/dipa-studio/ios-sweet) (xnu-8796). Historical SM7150 logs removed; see `git log` if needed.  
-**Head commit:** `3de4120` (`ci: switch runner back to macos-15-intel`, after `0953`, `0954`, and `docs/`).
+**Head commit:** `522f6df` (`shim: print DTB address and magic before /memory scan`).
 
-### Latest build (2026-12-30) — MILESTONE: iOS 16.7.16 BOOTED + Wi-Fi FAT Reader Built
+### Latest build (2026-12-31) — iOS 16.7.16 + Wi-Fi + `sweet_boottime` + Dynamic DDR Detection
 
 - **🎉 Booted to `Settings → General → About` on Redmi Note 12 4G (`topaz`)** using `shim/out/shim-boot-0952b.img` (non-console, `sweetfb_noconsole=1`) + `~/ios-topaz-work/ios16-root-clean.simg`.
   - Name: `iPhone`, iOS Version: `16.7.16` (`20H392`), Model Name: `iPhone X`, Capacity: `17 GB`, Available: `4 GB`.
+- **Dynamic DDR detection in `shim/` (verified on hardware, commits `2446f36`, `a7766a6`, `522f6df`):**
+  - `fdt_mem_bank_size()` parses ABL DTB `/memory/reg` and updates `ba->memSize` / `ba->memSizeActual`.
+  - On our 8 GB `topaz`: `DTB pa=77D88000 m=EDFE0DD0`, `MEM b=40000000 s=3BB00000`, `DDR base=40000000 size=00000000` (lower 32 bits of `0x1_40000000` + `0x1_00000000` = 4 GiB upper bank).
+- **Date & Time / RTC findings:**
+  - `Settings → General → Date & Time` hang root cause (`sweetsample=Preferences`): `-[PSGDateTimeController setAutomaticTimeFooter]` → `CoreLocation` (`func_191d969f0`) waiting on `locationd` (no Location Services on `topaz`).
+  - `/private/var/db/timezone/localtime -> /usr/share/zoneinfo/Asia/Jakarta` set inside `~/ios-topaz-work/ios16-root-clean.img` (pending `img2simg` + reflash).
+  - **`0956-topaz-pmic-rtc-probe.patch`** fixed hunk count (`@@ -22,11 +22,29 @@`, commit `9f742bd`); CI run **`52913610731`** triggered (`xnu/buildtree/` cleaned up).
 - **CI runs:**
+  - `52913610731` (`queued`/rerun, `macos-15-intel`, commit `9f742bd` — `0956` PMIC RTC probe fix).
   - `52752992429` (`success`, `21m59s`, runner `macos-15-intel`, commit `c66407a` — adds `0955-topaz-boottime-arg.patch` `sweet_boottime=<epoch>`). Tested with `shim/out/shim-boot-0955-wifi.img` (`sweet_boottime=1798682107`); clock updated on boot (displayed `06:24` vs `09:24` WIB due to default iOS timezone, UTC epoch accurate).
   - `52744167531` (`success`, `24m20s`, runner `macos-15-intel`, commit `3de4120` — includes `0953` dynamic FAT16/FAT32 firmware reader for `TopazModem` and `0954` Xcode 16 `iig` compat).
   - `52699684053` (`success`, runner `macos-15-intel`, commit `7520859` — `0952b` diag). Previous base run: `52238040522` (`3d27c42`).
