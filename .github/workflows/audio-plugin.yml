@@ -1,0 +1,31 @@
+name: audio-plugin
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build RedwoodAudio.driver
+        run: |
+          mkdir -p out/RedwoodAudio.driver
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -mios-version-min=16.0 \
+            -O2 -Wall -bundle \
+            -Iuserland/audio \
+            -framework CoreFoundation \
+            -o out/RedwoodAudio.driver/RedwoodAudio \
+            userland/audio/audio_plugin.c
+          cp userland/audio/audio_plugin.plist out/RedwoodAudio.driver/Info.plist
+          codesign -f -s - out/RedwoodAudio.driver/RedwoodAudio || true
+          ls -la out/RedwoodAudio.driver
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RedwoodAudio-driver
+          path: out/RedwoodAudio.driver/
