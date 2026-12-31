@@ -1,10 +1,18 @@
 --- a/iokit/Kernel/arm/SweetPlatformExpert.cpp
 +++ b/iokit/Kernel/arm/SweetPlatformExpert.cpp
-@@ -22,6 +22,22 @@
+@@ -17,11 +17,28 @@
+ 
+ OSDefineMetaClassAndStructors(SweetPlatformExpert, IODTPlatformExpert);
+ 
++extern "C" int sweet_spmi_read(unsigned sid, unsigned addr, uint8_t *out);
++
+ bool
+ SweetPlatformExpert::start(IOService *provider)
+ {
+ 	IOLog("SWEET: starting device-tree platform expert\n");
  	if (!IODTPlatformExpert::start(provider)) {
  		return false;
  	}
-+	extern "C" int sweet_spmi_read(unsigned sid, unsigned addr, uint8_t *out);
 +	uint8_t r[4] = {0, 0, 0, 0};
 +	if (!sweet_spmi_read(0, 0x6048, &r[0]) &&
 +	    !sweet_spmi_read(0, 0x6049, &r[1]) &&
@@ -22,5 +30,3 @@
 +		}
 +	}
  	uint64_t boottime = 0;
- 	if (PE_parse_boot_argn("sweet_boottime", &boottime, sizeof(boottime)) && boottime > 1700000000ULL) {
- 		extern void clock_set_calendar_microtime(clock_sec_t secs, clock_usec_t microsecs);
