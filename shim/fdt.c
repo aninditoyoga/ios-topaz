@@ -3,6 +3,7 @@
  * /chosen (initrd location). Big-endian, 4-byte aligned tokens.
  */
 #include "fdt.h"
+#include "console.h"
 
 #define FDT_MAGIC	0xd00dfeed
 #define FDT_BEGIN_NODE	1
@@ -139,6 +140,7 @@ int fdt_mem_bank_size(uintptr_t fdt, uint64_t base, uint64_t *size_out)
 				for (uint32_t off = 0; off + stride <= len; off += stride) {
 					uint64_t b = read_cells(val + off, ac);
 					uint64_t s = read_cells(val + off + (uintptr_t)ac * 4, sc);
+					con_hex2("MEM", "b=", b, "s=", s);
 					if (b == base && s > 0) {
 						*size_out = s;
 						return 1;
