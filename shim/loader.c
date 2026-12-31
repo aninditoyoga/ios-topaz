@@ -156,6 +156,7 @@ const char *loader_boot(uintptr_t dtb)
 
 	uint64_t mem_size = p->mem_size;
 	uint64_t dtb_size = 0;
+	con_hex2("DTB", "pa=", dtb, "m=", dtb ? *(volatile uint32_t *)dtb : 0);
 	if (fdt_mem_bank_size(dtb, p->phys_base, &dtb_size) &&
 	    dtb_size >= p->mem_size && dtb_size <= (16ULL << 30)) {
 		mem_size = dtb_size;
