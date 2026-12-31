@@ -1,0 +1,26 @@
+--- a/iokit/Kernel/arm/SweetPlatformExpert.cpp
++++ b/iokit/Kernel/arm/SweetPlatformExpert.cpp
+@@ -22,6 +22,22 @@
+ 	if (!IODTPlatformExpert::start(provider)) {
+ 		return false;
+ 	}
++	extern "C" int sweet_spmi_read(unsigned sid, unsigned addr, uint8_t *out);
++	uint8_t r[4] = {0, 0, 0, 0};
++	if (!sweet_spmi_read(0, 0x6048, &r[0]) &&
++	    !sweet_spmi_read(0, 0x6049, &r[1]) &&
++	    !sweet_spmi_read(0, 0x604a, &r[2]) &&
++	    !sweet_spmi_read(0, 0x604b, &r[3])) {
++		uint32_t rtc_secs = (uint32_t)r[0] | ((uint32_t)r[1] << 8) |
++		    ((uint32_t)r[2] << 16) | ((uint32_t)r[3] << 24);
++		IOLog("SWEET RTC: PMIC SID0 0x6048 raw=0x%08x (%u s)\n", rtc_secs, rtc_secs);
++		uint64_t rtc_off = 0;
++		if (PE_parse_boot_argn("sweet_rtc_off", &rtc_off, sizeof(rtc_off)) && rtc_secs > 0) {
++			extern void clock_set_calendar_microtime(clock_sec_t secs, clock_usec_t microsecs);
++			clock_set_calendar_microtime((clock_sec_t)(rtc_off + rtc_secs), 0);
++			IOLog("SWEET RTC: set calendar from PMIC RTC + offset = %llu\n",
++			    (unsigned long long)(rtc_off + rtc_secs));
++		}
++	}
+ 	uint64_t boottime = 0;
+ 	if (PE_parse_boot_argn("sweet_boottime", &boottime, sizeof(boottime)) && boottime > 1700000000ULL) {
+ 		extern void clock_set_calendar_microtime(clock_sec_t secs, clock_usec_t microsecs);
