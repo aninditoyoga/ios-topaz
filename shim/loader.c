@@ -154,13 +154,21 @@ const char *loader_boot(uintptr_t dtb)
 			return "bad segment bounds";
 	}
 
+	uint64_t mem_size = p->mem_size;
+	uint64_t dtb_size = 0;
+	if (fdt_mem_bank_size(dtb, p->phys_base, &dtb_size) &&
+	    dtb_size >= p->mem_size && dtb_size <= (16ULL << 30)) {
+		mem_size = dtb_size;
+		con_hex2("DDR", "base=", p->phys_base, "size=", mem_size);
+	}
+
 	uint64_t pa_of_va_base = p->phys_base - p->virt_base;	/* pa = va + this */
-	con_hex2("PHYS", "base=", p->phys_base, "size=", p->mem_size);
+	con_hex2("PHYS", "base=", p->phys_base, "size=", mem_size);
 	con_hex("VIRT", p->virt_base);
 	con_hex("ENTRY", p->entry_va);
 
 	/* The payload must not overlap where the kernel goes. */
-	if (rd_end > p->phys_base && rd_start < p->phys_base + p->mem_size)
+	if (rd_end > p->phys_base && rd_start < p->phys_base + mem_size)
 		return "ramdisk overlaps kernel memory";
 
 	for (uint32_t i = 0; i < p->nsegs; i++) {
@@ -191,7 +199,7 @@ const char *loader_boot(uintptr_t dtb)
 	ba->Version = 2;
 	ba->virtBase = p->virt_base;
 	ba->physBase = p->phys_base;
-	ba->memSize = p->mem_size;
+	ba->memSize = mem_size;
 	ba->topOfKernelData = top;
 	ba->Video.v_baseAddr = FB_BASE;
 	ba->Video.v_display = 1;
@@ -203,7 +211,7 @@ const char *loader_boot(uintptr_t dtb)
 	ba->deviceTreeLength = (uint32_t)p->adt_size;
 	for (int i = 0; i < BOOT_LINE_LENGTH; i++)
 		ba->CommandLine[i] = p->cmdline[i];
-	ba->memSizeActual = p->mem_size;
+	ba->memSizeActual = mem_size;
 	con_hex2("BOOTARG", "pa=", ba_pa, "top=", top);
 
 	uintptr_t entry_pa = p->entry_va + pa_of_va_base;

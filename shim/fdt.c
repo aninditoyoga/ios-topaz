@@ -82,3 +82,76 @@ int fdt_chosen_u64(uintptr_t fdt, const char *prop, uint64_t *out)
 		}
 	}
 }
+
+static int strpfx(const char *s, const char *pfx)
+{
+	while (*pfx) {
+		if (*s++ != *pfx++)
+			return 0;
+	}
+	return 1;
+}
+
+static uint64_t read_cells(uintptr_t a, uint32_t cells)
+{
+	uint64_t v = 0;
+	for (uint32_t i = 0; i < cells; i++)
+		v = (v << 32) | be32(a + (uintptr_t)i * 4);
+	return v;
+}
+
+int fdt_mem_bank_size(uintptr_t fdt, uint64_t base, uint64_t *size_out)
+{
+	if (!fdt || be32(fdt) != FDT_MAGIC || !size_out)
+		return 0;
+	uintptr_t p = fdt + be32(fdt + 8);
+	uintptr_t strings = fdt + be32(fdt + 12);
+	int depth = 0, in_mem = 0;
+	uint32_t ac = 2, sc = 2;
+
+	for (;;) {
+		uint32_t tok = be32(p);
+		p += 4;
+		switch (tok) {
+		case FDT_BEGIN_NODE: {
+			const char *name = (const char *)p;
+			depth++;
+			in_mem = depth == 2 && strpfx(name, "memory") &&
+				 (name[6] == '\0' || name[6] == '@');
+			p = align4(skip_str(p));
+			break;
+		}
+		case FDT_END_NODE:
+			in_mem = 0;
+			depth--;
+			break;
+		case FDT_PROP: {
+			uint32_t len = be32(p), nameoff = be32(p + 4);
+			uintptr_t val = p + 8;
+			const char *pname = (const char *)(strings + nameoff);
+			if (depth == 1 && len == 4) {
+				if (streq(pname, "#address-cells"))
+					ac = be32(val);
+				else if (streq(pname, "#size-cells"))
+					sc = be32(val);
+			} else if (in_mem && streq(pname, "reg") && ac <= 2 && sc <= 2 && ac && sc) {
+				uint32_t stride = (ac + sc) * 4;
+				for (uint32_t off = 0; off + stride <= len; off += stride) {
+					uint64_t b = read_cells(val + off, ac);
+					uint64_t s = read_cells(val + off + (uintptr_t)ac * 4, sc);
+					if (b == base && s > 0) {
+						*size_out = s;
+						return 1;
+					}
+				}
+			}
+			p = align4(val + len);
+			break;
+		}
+		case FDT_NOP:
+			break;
+		default:
+			return 0;
+		}
+	}
+}
